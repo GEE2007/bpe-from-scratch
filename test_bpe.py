@@ -66,6 +66,38 @@ class TestBPETokenizer(unittest.TestCase):
             self.assertEqual(loaded.encode(sample), tokenizer.encode(sample))
             self.assertEqual(loaded.decode(loaded.encode(sample)), sample)
 
+    def test_train_min_vocab_size(self):
+        tokenizer = BPETokenizer()
+        tokenizer.train("hello", vocab_size=256)
+
+        self.assertEqual(len(tokenizer.merges), 0)
+        self.assertEqual(len(tokenizer.vocab), 256)
+        self.assertEqual(tokenizer.decode(tokenizer.encode("hello")), "hello")
+
+    def test_train_invalid_vocab_size(self):
+        tokenizer = BPETokenizer()
+        with self.assertRaises(ValueError):
+            tokenizer.train("hello", vocab_size=255)
+
+    def test_repeated_characters(self):
+        tokenizer = BPETokenizer()
+        tokenizer.train("aaaa", vocab_size=257)
+
+        # In "aaaa", ('a', 'a') appears 3 times in count_pairs,
+        # but greedy left-to-right merging performs 2 non-overlapping replacements.
+        self.assertEqual(len(tokenizer.merges), 1)
+        a_id = ord("a")
+        self.assertEqual(tokenizer.merges[(a_id, a_id)], 256)
+        self.assertEqual(tokenizer.vocab[256], b"aa")
+
+        # "aaaa" encodes to [256, 256]
+        self.assertEqual(tokenizer.encode("aaaa"), [256, 256])
+
+        # Verify round-trips for repeated sequences
+        for sample in ["a", "aa", "aaa", "aaaa", "aaaaa"]:
+            with self.subTest(sample=sample):
+                self.assertEqual(tokenizer.decode(tokenizer.encode(sample)), sample)
+
 
 
 if __name__ == "__main__":
