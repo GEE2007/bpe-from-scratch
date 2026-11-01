@@ -1,33 +1,58 @@
-"""Byte-level BPE tokenizer, first version (deliberately simple).
+"""Byte-level BPE tokenizer with regex pre-tokenization.
 
 How BPE works, in plain words
 -----------------------------
-1. Turn text into bytes (UTF-8). Every byte is a number 0-255, so we start
+1. Pre-tokenize text into chunks using regex to enforce word, number,
+   punctuation, and whitespace boundaries (merges never cross chunks).
+2. Turn chunks into bytes (UTF-8). Every byte is a number 0-255, so we start
    with 256 basic tokens and can represent ANY text, in any language or emoji.
-2. Count which pair of neighbouring tokens appears most often.
-3. Give that pair a brand-new token id (256, then 257, ...) and replace every
+3. Count which pair of neighbouring tokens appears most often within chunks.
+4. Give that pair a brand-new token id (256, then 257, ...) and replace every
    occurrence of the pair with it. Remember this "merge".
-4. Repeat until we have the vocabulary size we want.
+5. Repeat until we have the vocabulary size we want.
 
-Encoding new text = start from bytes, apply the remembered merges in the
-same order they were learned. Decoding = turn ids back into bytes, then text.
-
-This version is naive on purpose (it recounts every pair after every merge).
-Later you will make training faster and add regex pre-splitting.
+Encoding new text = pre-tokenize into chunks, apply the remembered merges in the
+same order they were learned within each chunk. Decoding = turn ids back into bytes, then text.
 
 Usage:
     python bpe.py            # runs a small demo and self-checks
 """
 import json
+import re
 from collections import Counter
 
 
 class BPETokenizer:
+    # Pre-tokenization regex pattern tailored for English and Devanagari.
+    # Splits text into words (including English contractions and Devanagari matras/viramas),
+    # numbers, punctuation/symbols/emoji, and whitespace.
+    SPLIT_PATTERN = re.compile(
+        r"""'(?:[sStT]|re|ve|m|ll|d)"""
+        r"""|(?:[^\W\d_]|[\u0300-\u036f\u0900-\u0963\u0971-\u097f])+"""
+        r"""|\d+"""
+        r"""|(?:[^\w\s\u0900-\u0963\u0971-\u097f]|_)+"""
+        r"""|\s+"""
+    )
+
     def __init__(self):
         # merges: (id_a, id_b) -> new_id, in the order they were learned
         self.merges: dict[tuple[int, int], int] = {}
         # vocab: token id -> the bytes that token stands for
         self.vocab: dict[int, bytes] = {i: bytes([i]) for i in range(256)}
+
+    # ------------------------------------------------------------------
+    # Pre-tokenization
+    # ------------------------------------------------------------------
+    @classmethod
+    def pre_tokenize(cls, text: str) -> list[str]:
+        """Split text into chunks using regex before byte encoding.
+
+        Preserves all whitespace and original characters so that
+        "".join(chunks) == text. Focuses on English and Devanagari.
+        """
+        if not text:
+            return []
+        return cls.SPLIT_PATTERN.findall(text)
 
     # ------------------------------------------------------------------
     # Helpers
@@ -65,18 +90,21 @@ class BPETokenizer:
         if vocab_size < 256:
             raise ValueError("vocab_size must be at least 256 (the raw bytes)")
 
-        ids = list(text.encode("utf-8"))
+        chunks = self.pre_tokenize(text)
+        chunks_ids = [list(chunk.encode("utf-8")) for chunk in chunks]
         self.merges = {}
         self.vocab = {i: bytes([i]) for i in range(256)}
 
         for new_id in range(256, vocab_size):
-            pairs = self.count_pairs(ids)
+            pairs = Counter()
+            for c_ids in chunks_ids:
+                pairs.update(self.count_pairs(c_ids))
             if not pairs:
                 break  # nothing left to merge (text too short)
             best = max(pairs, key=pairs.get)
             if pairs[best] < 2:
                 break  # a pair seen only once is not worth a token
-            ids = self.merge_pair(ids, best, new_id)
+            chunks_ids = [self.merge_pair(c_ids, best, new_id) for c_ids in chunks_ids]
             self.merges[best] = new_id
             self.vocab[new_id] = self.vocab[best[0]] + self.vocab[best[1]]
             if verbose:
@@ -88,16 +116,20 @@ class BPETokenizer:
     # ------------------------------------------------------------------
     def encode(self, text: str) -> list[int]:
         """Text -> token ids."""
-        ids = list(text.encode("utf-8"))
-        while len(ids) >= 2:
-            pairs = self.count_pairs(ids)
-            # Pick the pair that was learned EARLIEST (lowest new id).
-            # Pairs we never learned get infinity, so they lose.
-            best = min(pairs, key=lambda p: self.merges.get(p, float("inf")))
-            if best not in self.merges:
-                break  # no more learned merges apply
-            ids = self.merge_pair(ids, best, self.merges[best])
-        return ids
+        chunks = self.pre_tokenize(text)
+        all_ids = []
+        for chunk in chunks:
+            ids = list(chunk.encode("utf-8"))
+            while len(ids) >= 2:
+                pairs = self.count_pairs(ids)
+                # Pick the pair that was learned EARLIEST (lowest new id).
+                # Pairs we never learned get infinity, so they lose.
+                best = min(pairs, key=lambda p: self.merges.get(p, float("inf")))
+                if best not in self.merges:
+                    break  # no more learned merges apply
+                ids = self.merge_pair(ids, best, self.merges[best])
+            all_ids.extend(ids)
+        return all_ids
 
     def decode(self, ids: list[int]) -> str:
         """Token ids -> text."""
