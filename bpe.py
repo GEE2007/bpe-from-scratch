@@ -22,6 +22,18 @@ import re
 from collections import Counter
 
 
+class _Node:
+    """Doubly-linked list node representing a token in a pre-tokenized chunk."""
+    __slots__ = ("val", "prev", "next", "deleted", "pos")
+
+    def __init__(self, val: int, pos: int):
+        self.val = val
+        self.pos = pos
+        self.prev: _Node | None = None
+        self.next: _Node | None = None
+        self.deleted = False
+
+
 class BPETokenizer:
     # Pre-tokenization regex pattern tailored for English and Devanagari.
     # Splits text into words (including English contractions and Devanagari matras/viramas),
@@ -86,7 +98,138 @@ class BPETokenizer:
     # Training
     # ------------------------------------------------------------------
     def train(self, text: str, vocab_size: int, verbose: bool = False) -> None:
-        """Learn (vocab_size - 256) merges from `text`."""
+        """Learn (vocab_size - 256) merges from `text` using incremental pair updates.
+
+        Maintains pair frequencies and occurrences using doubly-linked list nodes
+        for each chunk. After selecting the most frequent pair, only the adjacent
+        neighboring pairs affected by each merge occurrence are updated, avoiding
+        full corpus recounting.
+        """
+        if vocab_size < 256:
+            raise ValueError("vocab_size must be at least 256 (the raw bytes)")
+
+        chunks = self.pre_tokenize(text)
+        self.merges = {}
+        self.vocab = {i: bytes([i]) for i in range(256)}
+
+        pair_counts: dict[tuple[int, int], int] = {}
+        pair_locs: dict[tuple[int, int], list[_Node]] = {}
+
+        global_pos = 0
+        for chunk in chunks:
+            raw_bytes = list(chunk.encode("utf-8"))
+            if len(raw_bytes) < 2:
+                global_pos += len(raw_bytes)
+                continue
+            nodes = [_Node(b, global_pos + i) for i, b in enumerate(raw_bytes)]
+            global_pos += len(raw_bytes)
+
+            for i in range(len(nodes) - 1):
+                nodes[i].next = nodes[i + 1]
+                nodes[i + 1].prev = nodes[i]
+                p = (nodes[i].val, nodes[i + 1].val)
+                pair_counts[p] = pair_counts.get(p, 0) + 1
+                if p not in pair_locs:
+                    pair_locs[p] = []
+                pair_locs[p].append(nodes[i])
+
+        def get_first_pos(p: tuple[int, int]) -> int | float:
+            locs = pair_locs.get(p, [])
+            i = 0
+            while i < len(locs):
+                node = locs[i]
+                if not node.deleted and node.next is not None and not node.next.deleted:
+                    if node.val == p[0] and node.next.val == p[1]:
+                        return node.pos
+                i += 1
+            return float("inf")
+
+        for new_id in range(256, vocab_size):
+            if not pair_counts:
+                break
+
+            # Select pair with highest frequency; break ties by earliest corpus appearance
+            best = None
+            max_count = 0
+            min_pos = float("inf")
+            for p, count in pair_counts.items():
+                if count > max_count:
+                    max_count = count
+                    best = p
+                    min_pos = get_first_pos(p)
+                elif count == max_count:
+                    p_pos = get_first_pos(p)
+                    if p_pos < min_pos:
+                        best = p
+                        min_pos = p_pos
+
+            if best is None or max_count < 2:
+                break
+
+            locs = pair_locs.get(best, [])
+            del pair_counts[best]
+            del pair_locs[best]
+
+            for node in locs:
+                if node.deleted:
+                    continue
+                next_node = node.next
+                if next_node is None or next_node.deleted:
+                    continue
+                if node.val != best[0] or next_node.val != best[1]:
+                    continue
+
+                # 1. Decrement left neighbor pair: (node.prev.val, node.val)
+                if node.prev is not None:
+                    prev_p = (node.prev.val, node.val)
+                    if prev_p != best:
+                        pair_counts[prev_p] -= 1
+                        if pair_counts[prev_p] == 0:
+                            del pair_counts[prev_p]
+
+                # 2. Decrement right neighbor pair: (next_node.val, next_node.next.val)
+                if next_node.next is not None:
+                    next_p = (next_node.val, next_node.next.val)
+                    if next_p != best:
+                        pair_counts[next_p] -= 1
+                        if pair_counts[next_p] == 0:
+                            del pair_counts[next_p]
+
+                # 3. Merge: node takes new_id, next_node is deleted and unlinked
+                node.val = new_id
+                next_node.deleted = True
+                node.next = next_node.next
+                if next_node.next is not None:
+                    next_node.next.prev = node
+
+                # 4. Increment new left neighbor pair: (node.prev.val, new_id)
+                if node.prev is not None:
+                    new_prev_p = (node.prev.val, new_id)
+                    pair_counts[new_prev_p] = pair_counts.get(new_prev_p, 0) + 1
+                    if new_prev_p not in pair_locs:
+                        pair_locs[new_prev_p] = []
+                    pair_locs[new_prev_p].append(node.prev)
+
+                # 5. Increment new right neighbor pair: (new_id, node.next.val)
+                if node.next is not None:
+                    new_next_p = (new_id, node.next.val)
+                    pair_counts[new_next_p] = pair_counts.get(new_next_p, 0) + 1
+                    if new_next_p not in pair_locs:
+                        pair_locs[new_next_p] = []
+                    pair_locs[new_next_p].append(node)
+
+            self.merges[best] = new_id
+            self.vocab[new_id] = self.vocab[best[0]] + self.vocab[best[1]]
+            if verbose:
+                print(f"merge {new_id - 255}/{vocab_size - 256}: {best} -> {new_id} "
+                      f"({self.vocab[new_id]!r}), seen {max_count}x")
+
+    def train_naive(self, text: str, vocab_size: int, verbose: bool = False) -> None:
+        """Learn (vocab_size - 256) merges from `text` using naive pair recounting.
+
+        Recounts every pair across the entire corpus after each merge.
+        Kept as a baseline reference for correctness and benchmarking.
+        """
         if vocab_size < 256:
             raise ValueError("vocab_size must be at least 256 (the raw bytes)")
 

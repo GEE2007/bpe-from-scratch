@@ -1,3 +1,4 @@
+import random
 import unittest
 from bpe import BPETokenizer
 
@@ -273,6 +274,133 @@ class TestBPETokenizer(unittest.TestCase):
                 encoded = tokenizer.encode(s)
                 decoded = tokenizer.decode(encoded)
                 self.assertEqual(decoded, s)
+
+    # ------------------------------------------------------------------
+    # Incremental pair counting tests
+    # ------------------------------------------------------------------
+    def test_incremental_matches_naive_reference(self):
+        corpora = [
+            ("the cat sat on the mat. the cat ate the rat.", 280),
+            ("banana bandana", 262),
+            ("mississippi mississippi", 265),
+            ("hello_world user_name_123 __init__ hello_world", 270),
+            ("नमस्ते दुनिया नमस्ते दोस्त", 270),
+            ("123 123 123 456 456", 265),
+        ]
+        for text, v_size in corpora:
+            with self.subTest(text=text[:20]):
+                tok_inc = BPETokenizer()
+                tok_inc.train(text, vocab_size=v_size)
+
+                tok_naive = BPETokenizer()
+                tok_naive.train_naive(text, vocab_size=v_size)
+
+                self.assertEqual(tok_inc.merges, tok_naive.merges)
+                self.assertEqual(tok_inc.vocab, tok_naive.vocab)
+                self.assertEqual(tok_inc.encode(text), tok_naive.encode(text))
+
+    def test_repeated_adjacent_pairs(self):
+        tokenizer = BPETokenizer()
+        tokenizer.train("aaaaaaaa", vocab_size=260)
+
+        # 'aa' is merged first -> new token id 256
+        a_id = ord("a")
+        self.assertIn((a_id, a_id), tokenizer.merges)
+        self.assertEqual(tokenizer.merges[(a_id, a_id)], 256)
+        # 'aaaa' then merges into (256, 256) -> 257
+        if (256, 256) in tokenizer.merges:
+            self.assertEqual(tokenizer.merges[(256, 256)], 257)
+
+        # Round-trip check
+        self.assertEqual(tokenizer.decode(tokenizer.encode("aaaaaaaa")), "aaaaaaaa")
+
+    def test_overlapping_pair_occurrences(self):
+        tokenizer = BPETokenizer()
+        tokenizer.train("aaa", vocab_size=258)
+
+        # In "aaa", greedy left-to-right merge replaces first pair into 256
+        # resulting in [256, ord('a')]; remaining pair has frequency 1 so training stops
+        a_id = ord("a")
+        self.assertEqual(len(tokenizer.merges), 1)
+        self.assertEqual(tokenizer.merges[(a_id, a_id)], 256)
+        self.assertEqual(tokenizer.encode("aaa"), [256, a_id])
+        self.assertEqual(tokenizer.decode(tokenizer.encode("aaa")), "aaa")
+
+    def test_pairs_in_multiple_pretokenized_segments(self):
+        text = "banana bandana"
+        tok_inc = BPETokenizer()
+        tok_inc.train(text, vocab_size=265)
+
+        tok_naive = BPETokenizer()
+        tok_naive.train_naive(text, vocab_size=265)
+
+        self.assertEqual(tok_inc.merges, tok_naive.merges)
+        self.assertEqual(tok_inc.encode(text), tok_naive.encode(text))
+        self.assertEqual(tok_inc.decode(tok_inc.encode(text)), text)
+
+    def test_first_and_last_positions(self):
+        # Pairs located at the boundary of chunks (very first and very last tokens)
+        text = "ab xyz ab pq ab"
+        tokenizer = BPETokenizer()
+        tokenizer.train(text, vocab_size=260)
+
+        a_id, b_id = ord("a"), ord("b")
+        self.assertIn((a_id, b_id), tokenizer.merges)
+        self.assertEqual(tokenizer.decode(tokenizer.encode(text)), text)
+
+    def test_empty_and_short_inputs(self):
+        short_inputs = ["", "a", "aa", "ab"]
+        for text in short_inputs:
+            with self.subTest(text=text):
+                tok_inc = BPETokenizer()
+                tok_inc.train(text, vocab_size=260)
+
+                tok_naive = BPETokenizer()
+                tok_naive.train_naive(text, vocab_size=260)
+
+                self.assertEqual(tok_inc.merges, tok_naive.merges)
+                self.assertEqual(tok_inc.encode(text), tok_naive.encode(text))
+                self.assertEqual(tok_inc.decode(tok_inc.encode(text)), text)
+
+    def test_deterministic_randomized_fuzzing(self):
+        """Differential fuzz test comparing incremental vs naive across 300+ inputs."""
+        rng = random.Random(42)
+        alphabet = ["a", "b", "c", "d", " "]
+
+        for trial in range(300):
+            # Generate varied patterns: repeated characters, alternating pairs, or mixed words
+            pattern_type = trial % 4
+            if pattern_type == 0:
+                # Repeated characters: e.g. "aaaaa"
+                char = rng.choice(["a", "b", "c", "d"])
+                text = char * rng.randint(2, 20)
+            elif pattern_type == 1:
+                # Alternating pairs: e.g. "abababab" or "cdcdcd"
+                pair = rng.choice(["ab", "ba", "cd", "dc", "aa", "bb"])
+                text = pair * rng.randint(2, 10)
+            elif pattern_type == 2:
+                # Repeated blocks: e.g. "abc abc abc"
+                block = "".join(rng.choices(["a", "b", "c", "d"], k=rng.randint(2, 4)))
+                text = (block + " ") * rng.randint(2, 6)
+            else:
+                # Random mix from small alphabet including whitespace
+                length = rng.randint(4, 30)
+                text = "".join(rng.choices(alphabet, k=length))
+
+            # Vocabulary sizes >= 256
+            vocab_size = rng.randint(256, 268)
+
+            tok_inc = BPETokenizer()
+            tok_inc.train(text, vocab_size=vocab_size)
+
+            tok_naive = BPETokenizer()
+            tok_naive.train_naive(text, vocab_size=vocab_size)
+
+            # Assert complete equivalence
+            self.assertEqual(tok_inc.merges, tok_naive.merges)
+            self.assertEqual(tok_inc.vocab, tok_naive.vocab)
+            self.assertEqual(tok_inc.encode(text), tok_naive.encode(text))
+            self.assertEqual(tok_inc.decode(tok_inc.encode(text)), text)
 
 
 if __name__ == "__main__":
