@@ -1,0 +1,19 @@
+category,sample_id,description,preview,bytes,characters,our_tokens,our_bytes_per_tok,our_chars_per_tok,tik_tokens,tik_bytes_per_tok,tik_chars_per_tok,token_ratio
+English Prose,en_1,Short narrative,The quick brown fox jumps over the la...,112,112,104,1.08,1.08,23,4.87,4.87,4.52
+English Prose,en_2,Technical explanation,Byte-level tokenization provides univ...,135,135,133,1.02,1.02,20,6.75,6.75,6.65
+English Prose,en_3,Conversational dialogue,Good morning! Could you please let me...,105,105,102,1.03,1.03,20,5.25,5.25,5.1
+Hindi Text (Devanagari),hi_1,Common greeting & phrase,"नमस्ते दुनिया, आप कैसे हैं? आज का दिन...",161,63,79,2.04,0.8,63,2.56,1.0,1.25
+Hindi Text (Devanagari),hi_2,Informative prose,भारत एक विशाल और विविधतापूर्ण देश है ...,241,91,157,1.54,0.58,96,2.51,0.95,1.64
+Hindi Text (Devanagari),hi_3,Nuktas & conjuncts,ज़िंदगी की इस यात्रा में कठिन परिश्रम...,197,75,129,1.53,0.58,73,2.7,1.03,1.77
+Python / Code,code_1,Recursive function,def fibonacci(n: int) -> int:\n    if...,109,109,106,1.03,1.03,35,3.11,3.11,3.03
+Python / Code,code_2,Class with list comprehension,class DataProcessor:\n    def clean(s...,128,128,127,1.01,1.01,33,3.88,3.88,3.85
+Python / Code,code_3,Dictionary iteration & formatted print,"config = {'host': 'localhost', 'port'...",111,111,109,1.02,1.02,37,3.0,3.0,2.95
+Numbers and Punctuation,num_1,Math equations & stats,Equation: y = 2.5 * x + 10.75; Confid...,84,84,81,1.04,1.04,39,2.15,2.15,2.08
+Numbers and Punctuation,num_2,Transaction & currency,Transaction ID #98765-ABC processed o...,93,93,90,1.03,1.03,39,2.38,2.38,2.31
+Numbers and Punctuation,num_3,Punctuation clusters & symbols,---> Ready? [Yes / No] ... Status: (O...,68,68,67,1.01,1.01,27,2.52,2.52,2.48
+Mixed English-Hindi,mix_1,Bilingual dialogue / Hinglish,"Hello दोस्त, please check this docume...",101,67,70,1.44,0.96,30,3.37,2.23,2.33
+Mixed English-Hindi,mix_2,Technical bilingual,Python programming में functions और c...,122,78,95,1.28,0.82,35,3.49,2.23,2.71
+Mixed English-Hindi,mix_3,Scheduling / workplace mixture,The meeting is at 5 PM. कृपया समय पर ...,104,78,85,1.22,0.92,33,3.15,2.36,2.58
+Whitespace-heavy Text,ws_1,Deeply indented code blocks,def outer():\n        for i in range(...,93,93,93,1.0,1.0,25,3.72,3.72,3.72
+Whitespace-heavy Text,ws_2,Table with repeated spaces,Name        Age    City\n------------...,129,129,127,1.02,1.02,30,4.3,4.3,4.23
+Whitespace-heavy Text,ws_3,Consecutive tabs & newlines,\t\tSection 1\n\n\n\t\t\tSubsection A...,51,51,49,1.04,1.04,17,3.0,3.0,2.88
