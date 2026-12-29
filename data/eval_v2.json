@@ -1,0 +1,129 @@
+{
+  "dataset_name": "eval_v2",
+  "version": "1.0",
+  "description": "Held-out English and Hindi evaluation dataset for Milestone 2 (6 categories, 10 samples each). Kept strictly separate from data/train_en.txt and data/train_hi.txt.",
+  "categories": {
+    "English Common": [
+      {"id": "v2_en_01", "desc": "Everyday schedule", "text": "We packed two umbrellas and walked toward the harbor before the ferry departed at half past six."},
+      {"id": "v2_en_02", "desc": "Casual dialogue", "text": "\"Haven't you checked the oven timer yet?\" she asked, wiping flour from her forearms."},
+      {"id": "v2_en_03", "desc": "Home repair", "text": "Replacing the worn hinge took twelve minutes once we located the proper screwdriver in the garage."},
+      {"id": "v2_en_04", "desc": "Nature scene", "text": "A pair of Kingfishers perched motionless above the reed beds while ripples widened across the pond."},
+      {"id": "v2_en_05", "desc": "Workplace note", "text": "Please review the draft agenda by Thursday noon so everyone's feedback can be folded in before we meet."},
+      {"id": "v2_en_06", "desc": "Travel reflection", "text": "The hillside guesthouse lacked television, yet its wooden balcony overlooked snowfields glowing pink at sunrise."},
+      {"id": "v2_en_07", "desc": "Shopping list", "text": "Don't forget to grab roasted almonds, oat milk, whole wheat pasta, and fresh rosemary on your way home."},
+      {"id": "v2_en_08", "desc": "Simple advice", "text": "Breaking a tedious chore into twenty-minute sprints makes it surprisingly easier to finish before dinner."},
+      {"id": "v2_en_09", "desc": "Library visit", "text": "He borrowed an illustrated atlas of volcanic islands along with a slim biography of a pioneer cartographer."},
+      {"id": "v2_en_10", "desc": "Weekend plans", "text": "They'll probably head south along the coastline on Saturday if the storm warnings clear overnight."}
+    ],
+    "Hindi Common": [
+      {"id": "v2_hi_01", "desc": "Daily routine", "text": "आज सुबह हमने बालकनी में बैठकर चाय पी और अख़बार की मुख्य ख़बरें पढ़ीं।"},
+      {"id": "v2_hi_02", "desc": "Market conversation", "text": "\"ये संतरे कितने रुपये किलो हैं?\" ग्राहक ने फल वाले से मुस्कुराकर पूछा।"},
+      {"id": "v2_hi_03", "desc": "School memory", "text": "बचपन में हम गर्मियों की छुट्टियों में नानी के गाँव जाकर आम के बाग में खेला करते थे।"},
+      {"id": "v2_hi_04", "desc": "Train travel", "text": "प्लेटफ़ॉर्म नंबर चार पर आने वाली गाड़ी दस मिनट की देरी से चल रही है।"},
+      {"id": "v2_hi_05", "desc": "Cooking tip", "text": "दाल उबालते समय थोड़ा नमक और हल्दी डाल देने से उसका रंग और स्वाद दोनों निखरते हैं।"},
+      {"id": "v2_hi_06", "desc": "Evening walk", "text": "शाम को ठंडी हवा चली तो परिवार के सभी सदस्य झील के किनारे टहलने निकल गए।"},
+      {"id": "v2_hi_07", "desc": "Friendly request", "text": "क्या आप कृपया दरवाज़ा बंद कर देंगे? बाहर सड़क से काफ़ी आवाज़ अंदर आ रही है।"},
+      {"id": "v2_hi_08", "desc": "Rainy day", "text": "अचानक तेज़ बरसात शुरू हो गई और सब लोग दुकान की छत के नीचे खड़े हो गए।"},
+      {"id": "v2_hi_09", "desc": "Office planning", "text": "अगले सोमवार को दोपहर तीन बजे सभी टीम सदस्यों के साथ नई योजना पर चर्चा होगी।"},
+      {"id": "v2_hi_10", "desc": "Simple gratitude", "text": "समय पर मेरी मदद करने के लिए आपका बहुत धन्यवाद, अब यह काम आसानी से पूरा हो जाएगा।"}
+    ],
+    "Hindi Conjuncts & Nuktas": [
+      {"id": "v2_hcn_01", "desc": "Nukta letters qa, kha, za", "text": "ख़ास मेहमानों के लिए क़रीब के बाज़ार से ताज़े फल और ख़ूबसूरत फूल मँगवाए गए।"},
+      {"id": "v2_hcn_02", "desc": "Nukta letters fa, ga, rha", "text": "फ़र्श की सफ़ाई के बाद काग़ज़ की फ़ाइलें दराज़ में बड़ी सावधानी से रखी गईं।"},
+      {"id": "v2_hcn_03", "desc": "Retroflex flaps ड़ and ढ़", "text": "सीढ़ियाँ चढ़कर ऊपरी मंज़िल पर पहुँचने पर ठंडी सड़क और बड़ा मैदान दिखाई देता है।"},
+      {"id": "v2_hcn_04", "desc": "Conjuncts क्ष, त्र, ज्ञ", "text": "विज्ञान और गणित के क्षेत्र में परिश्रम, धैर्य और सटीक ज्ञान का विशेष स्थान होता है।"},
+      {"id": "v2_hcn_05", "desc": "Consonant clusters प्र, क्र, स्ट्र", "text": "राष्ट्रीय कार्यक्रम की प्रस्तुति में कई प्रमुख वैज्ञानिकों और प्रशिक्षकों ने भाग लिया।"},
+      {"id": "v2_hcn_06", "desc": "Halant stacked forms", "text": "विद्यालय के पुस्तकालय में शुद्ध उच्चारण और स्पष्ट लेखन से जुड़ी अनेक पुस्तकें उपलब्ध हैं।"},
+      {"id": "v2_hcn_07", "desc": "Chandrabindu & anusvara", "text": "चाँदनी रात में गाँव की ऊँची छतों से हँसी-ठिठोली और बाँसुरी की मधुर तान सुनाई पड़ी।"},
+      {"id": "v2_hcn_08", "desc": "Mixed conjuncts & matras", "text": "स्वास्थ्य और स्वच्छता संबंधी निर्देशों का पालन प्रत्येक नागरिक का नैतिक कर्तव्य माना जाता है।"},
+      {"id": "v2_hcn_09", "desc": "Foreign loanwords with nukta", "text": "फ़ोटोग्राफ़र ने ज़ूम लेंस से ख़ूबसूरत पहाड़ी झरने की कई बेहतरीन तस्वीरें खींचीं।"},
+      {"id": "v2_hcn_10", "desc": "Dense Devanagari clusters", "text": "अर्थशास्त्र, पर्यावरणशास्त्र और समाजशास्त्र का अध्ययन जटिल चुनौतियों को समझने की दृष्टि देता है।"}
+    ],
+    "Hindi Unseen / Rare Words": [
+      {
+        "id": "v2_hu_01",
+        "desc": "Proper nouns & geography",
+        "text": "उदयपुर के पिछोला सरोवर के किनारे स्थित महल की परछाई संध्या समय सुनहरी प्रतीत होती है।",
+        "target_unseen_words": ["उदयपुर", "पिछोला", "सरोवर", "परछाई"]
+      },
+      {
+        "id": "v2_hu_02",
+        "desc": "Astronomical terms",
+        "text": "अंतरिक्षयात्री ने धूमकेतु, उल्कापिंड और नीहारिका के अध्ययन हेतु दूरस्थ वेधशाला से संपर्क साधा।",
+        "target_unseen_words": ["अंतरिक्षयात्री", "धूमकेतु", "उल्कापिंड", "नीहारिका", "वेधशाला"]
+      },
+      {
+        "id": "v2_hu_03",
+        "desc": "Environmental vocabulary",
+        "text": "जैवविविधता संरक्षण के लिए आर्द्रभूमि और वन्यजीव अभयारण्यों का विस्तार आवश्यक माना गया।",
+        "target_unseen_words": ["जैवविविधता", "आर्द्रभूमि", "वन्यजीव", "अभयारण्यों"]
+      },
+      {
+        "id": "v2_hu_04",
+        "desc": "Architectural terms",
+        "text": "प्राचीन स्मारक के गुंबद, मेहराब और शिलालेख मध्यकालीन शिल्पकला की अद्वितीय मिसाल हैं।",
+        "target_unseen_words": ["स्मारक", "गुंबद", "मेहराब", "शिलालेख", "शिल्पकला", "अद्वितीय"]
+      },
+      {
+        "id": "v2_hu_05",
+        "desc": "Scientific compounds",
+        "text": "प्रकाशसंश्लेषण की रासायनिक प्रक्रिया में पर्णहरित सूर्यप्रकाश को ऊर्जा में रूपांतरित करता है।",
+        "target_unseen_words": ["प्रकाशसंश्लेषण", "रासायनिक", "पर्णहरित", "सूर्यप्रकाश", "रूपांतरित"]
+      },
+      {
+        "id": "v2_hu_06",
+        "desc": "Legal & civic terms",
+        "text": "न्यायाधिकरण ने याचिकाकर्ता के प्रमाणपत्रों का पुनरावलोकन करके अंतरिम आदेश पारित किया।",
+        "target_unseen_words": ["न्यायाधिकरण", "याचिकाकर्ता", "प्रमाणपत्रों", "पुनरावलोकन", "अंतरिम"]
+      },
+      {
+        "id": "v2_hu_07",
+        "desc": "Medical compounds",
+        "text": "चिकित्सालय में शल्यक्रिया विभाग ने रोगप्रतिरोधक क्षमता बढ़ाने संबंधी परामर्श पुस्तिका जारी की।",
+        "target_unseen_words": ["चिकित्सालय", "शल्यक्रिया", "रोगप्रतिरोधक", "परामर्श", "पुस्तिका"]
+      },
+      {
+        "id": "v2_hu_08",
+        "desc": "Culinary rare terms",
+        "text": "तंदूरी मसालों के साथ भुनी शकरकंदी और खट्टी-मीठी इमली की चटनी ने दावत की रौनक बढ़ाई।",
+        "target_unseen_words": ["तंदूरी", "शकरकंदी", "इमली", "चटनी", "दावत"]
+      },
+      {
+        "id": "v2_hu_09",
+        "desc": "Literature & poetry",
+        "text": "कवयित्री की नवीनतम काव्यसंग्रह की भूमिका में संवेदनशीलता और विडंबना का सुंदर संगम है।",
+        "target_unseen_words": ["कवयित्री", "काव्यसंग्रह", "संवेदनशीलता", "विडंबना"]
+      },
+      {
+        "id": "v2_hu_10",
+        "desc": "Regional craft terms",
+        "text": "कारीगरों ने काष्ठकला, मीनाकारी और कशीदाकारी के दुर्लभ नमूने प्रदर्शनी कक्ष में सजाए।",
+        "target_unseen_words": ["कारीगरों", "काष्ठकला", "मीनाकारी", "कशीदाकारी", "प्रदर्शनी"]
+      }
+    ],
+    "Mixed English-Hindi": [
+      {"id": "v2_mix_01", "desc": "Developer standup", "text": "आज के sprint में backend API का latency fix करके staging server पर deploy करना है।"},
+      {"id": "v2_mix_02", "desc": "Online shopping", "text": "Order cancel करने के बाद refund तीन से पाँच working days में bank account में आ जाएगा।"},
+      {"id": "v2_mix_03", "desc": "Study chat", "text": "Please अपने notes का PDF शाम तक WhatsApp group पर share कर देना।"},
+      {"id": "v2_mix_04", "desc": "Travel booking", "text": "Flight ticket confirm हो गई है, अब केवल hotel check-in timing verify करनी बाकी है।"},
+      {"id": "v2_mix_05", "desc": "Data analysis", "text": "इस dataset में missing values बहुत ज़्यादा हैं, इसलिए पहले preprocessing और validation ज़रूरी है।"},
+      {"id": "v2_mix_06", "desc": "Customer support", "text": "आपका password reset link email inbox में भेज दिया गया है; कृपया spam folder भी देखें।"},
+      {"id": "v2_mix_07", "desc": "College lecture", "text": "Professor ने thermodynamics के second law को real-world engine examples से समझाया।"},
+      {"id": "v2_mix_08", "desc": "Fitness routine", "text": "Morning jog के बाद दस मिनट stretching और पर्याप्त hydration बहुत ज़रूरी है।"},
+      {"id": "v2_mix_09", "desc": "Project documentation", "text": "README file में installation steps और benchmark chart add करने से repository ज़्यादा clear लगेगी।"},
+      {"id": "v2_mix_10", "desc": "Casual Hinglish", "text": "Weekend पर कहीं बाहर घूमने चलते हैं, मौसम काफ़ी pleasant और breezy हो रहा है!"}
+    ],
+    "Numbers & Punctuation": [
+      {"id": "v2_np_01", "desc": "Timestamps & versions", "text": "Release v2.4.1 shipped on 2026-12-29 at 19:45:08 IST (build #7842, checksum: 9a3f-c012)."},
+      {"id": "v2_np_02", "desc": "Currency & discounts", "text": "Invoice subtotal: ₹4,250.50 | GST (18%): ₹765.09 | Discount: -10.5% | Total: ₹4,569.29."},
+      {"id": "v2_np_03", "desc": "Hindi danda & quotes", "text": "अध्याय १: आरंभ॥ \"क्या तुम तैयार हो?\" — हाँ, बिल्कुल! चलिए आगे बढ़ें।"},
+      {"id": "v2_np_04", "desc": "Underscore identifiers", "text": "def compute_pair_freq(token_ids: list[int]) -> dict[tuple[int, int], int]: return {}"},
+      {"id": "v2_np_05", "desc": "Scientific notation", "text": "Constants: c = 2.998e8 m/s, h = 6.626e-34 J*s, N_A = 6.022e23 mol^-1."},
+      {"id": "v2_np_06", "desc": "URLs & paths", "text": "GET /api/v1/tokenize?vocab=4096&lang=hi-en HTTP/1.1 -> 200 OK (12.4 ms)"},
+      {"id": "v2_np_07", "desc": "Bracket & operator mix", "text": "[(a + b) * (c - d)] / {e ** 2 + f % 3} >= 0 && (x != y || z == None)"},
+      {"id": "v2_np_08", "desc": "Phone & postal codes", "text": "Helpline: +91-11-2345-6789 | Alt: (022) 6789-0123 | PIN: 110001, 400001, 560001."},
+      {"id": "v2_np_09", "desc": "Repeated punctuation", "text": "Wait... really?! Yes---100% confirmed!!! [Step 1 -> Step 2 -> Step 3]"},
+      {"id": "v2_np_10", "desc": "JSON record", "text": "{\"id\": 9042, \"scores\": [0.91, 0.87, 0.95], \"valid\": true, \"tag\": \"hi_en_mix\"}"}
+    ]
+  }
+}

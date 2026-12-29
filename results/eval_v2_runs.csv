@@ -1,0 +1,7 @@
+model_id,source,target_vocab_size,actual_vocab_size,learned_merges,stopped_early,train_bytes_en,train_bytes_hi,train_bytes_total,train_chars_en,train_chars_hi,train_chars_total,training_time_sec,notes
+demo_v289,merges.json (historical demo corpus),300,289,33,True,,,,,,,,Historical 1-sentence repeated demo baseline; early stop at 33 merges.
+bpe_v512,artifacts/bpe_v512.json (prefix of bpe_v4096),512,512,256,False,30573,73664,104238,30555,28706,59262,derived,Exact merge prefix of bpe_v4096 (first 256 merges).
+bpe_v1024,artifacts/bpe_v1024.json (prefix of bpe_v4096),1024,1024,768,False,30573,73664,104238,30555,28706,59262,derived,Exact merge prefix of bpe_v4096 (first 768 merges).
+bpe_v2048,artifacts/bpe_v2048.json (prefix of bpe_v4096),2048,2048,1792,False,30573,73664,104238,30555,28706,59262,derived,Exact merge prefix of bpe_v4096 (first 1792 merges).
+bpe_v4096,artifacts/bpe_v4096.json (trained),4096,3828,3572,True,30573,73664,104238,30555,28706,59262,1.737,Full single training run.
+tiktoken_cl100k,tiktoken 0.14.0 (cl100k_base),100277,100277,,False,,,,,,,,External reference tokenizer trained on vastly larger corpora.

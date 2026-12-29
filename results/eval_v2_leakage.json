@@ -1,0 +1,51 @@
+{
+  "exact_overlaps": [],
+  "unseen_word_violations": [],
+  "total_target_unseen_words_checked": 48,
+  "passed": true,
+  "seen_vs_unseen_by_category": {
+    "English Common": {
+      "seen_ws_units": 87,
+      "unseen_ws_units": 74,
+      "total_ws_units": 161
+    },
+    "Hindi Common": {
+      "seen_ws_units": 125,
+      "unseen_ws_units": 35,
+      "total_ws_units": 160
+    },
+    "Hindi Conjuncts & Nuktas": {
+      "seen_ws_units": 92,
+      "unseen_ws_units": 55,
+      "total_ws_units": 147
+    },
+    "Hindi Unseen / Rare Words": {
+      "seen_ws_units": 61,
+      "unseen_ws_units": 76,
+      "total_ws_units": 137
+    },
+    "Mixed English-Hindi": {
+      "seen_ws_units": 100,
+      "unseen_ws_units": 47,
+      "total_ws_units": 147
+    },
+    "Numbers & Punctuation": {
+      "seen_ws_units": 29,
+      "unseen_ws_units": 71,
+      "total_ws_units": 100
+    }
+  },
+  "note": "Unseen complete words may still contain subword byte patterns or affixes that appeared in the training corpus.",
+  "train_stats": {
+    "en_bytes": 30573,
+    "en_chars": 30555,
+    "en_ws_units": 4370,
+    "hi_bytes": 73664,
+    "hi_chars": 28706,
+    "hi_ws_units": 5627,
+    "total_bytes": 104238,
+    "total_chars": 59262,
+    "eval_sha256": "e2bfb42e2d4b1e7b657749018850e0a964c0a505aa3f6702442b4dbb9c81d082",
+    "tiktoken_version": "0.14.0"
+  }
+}
