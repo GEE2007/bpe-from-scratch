@@ -402,6 +402,223 @@ class TestBPETokenizer(unittest.TestCase):
             self.assertEqual(tok_inc.encode(text), tok_naive.encode(text))
             self.assertEqual(tok_inc.decode(tok_inc.encode(text)), text)
 
+    # ------------------------------------------------------------------
+    # Special token tests
+    # ------------------------------------------------------------------
+    def test_special_tokens_auto_id_assignment(self):
+        tok = BPETokenizer()
+        tok.train("the cat sat on the mat. the cat sat.", vocab_size=262)
+        next_expected = max(tok.vocab) + 1
+
+        tok.register_special_tokens(["<|endoftext|>", "<|pad|>", "<|unk|>"])
+
+        self.assertEqual(tok.special_tokens["<|endoftext|>"], next_expected)
+        self.assertEqual(tok.special_tokens["<|pad|>"], next_expected + 1)
+        self.assertEqual(tok.special_tokens["<|unk|>"], next_expected + 2)
+        self.assertEqual(
+            tok.inverse_special_tokens[next_expected], "<|endoftext|>"
+        )
+        # Special tokens stay separate from self.vocab
+        for tid in tok.special_tokens.values():
+            self.assertNotIn(tid, tok.vocab)
+            self.assertIn(tid, tok.reserved_special_ids)
+
+    def test_special_tokens_explicit_id_assignment(self):
+        tok = BPETokenizer()
+        tok.train("the cat sat on the mat. the cat sat.", vocab_size=260)
+
+        tok.register_special_tokens({"<|endoftext|>": 500, "<|pad|>": 501})
+
+        self.assertEqual(tok.special_tokens, {"<|endoftext|>": 500, "<|pad|>": 501})
+        self.assertEqual(tok.inverse_special_tokens, {500: "<|endoftext|>", 501: "<|pad|>"})
+        self.assertEqual(tok.reserved_special_ids, {500, 501})
+
+    def test_special_tokens_validation_errors(self):
+        tok = BPETokenizer()
+        tok.train("the cat sat on the mat. the cat sat.", vocab_size=260)
+
+        # Invalid container type
+        with self.assertRaises(ValueError):
+            tok.register_special_tokens(("<|pad|>",))  # type: ignore[arg-type]
+
+        # Empty or non-string token names
+        for bad in ([""], ["" , "<|pad|>"], [123]):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    tok.register_special_tokens(bad)  # type: ignore[arg-type]
+
+        # ID below 256, bool ID, colliding with merge ID
+        for bad_map in (
+            {"<|pad|>": 0},
+            {"<|pad|>": 255},
+            {"<|pad|>": True},
+            {"<|pad|>": 256},
+        ):
+            with self.subTest(bad_map=bad_map):
+                with self.assertRaises(ValueError):
+                    tok.register_special_tokens(bad_map)
+
+        # Duplicate IDs within a single call
+        with self.assertRaises(ValueError):
+            tok.register_special_tokens({"<|a|>": 300, "<|b|>": 300})
+
+        # Ensure failed calls did not mutate state
+        self.assertEqual(tok.special_tokens, {})
+        self.assertEqual(tok.reserved_special_ids, set())
+
+        # Duplicate ID against an already registered token
+        tok.register_special_tokens({"<|a|>": 300})
+        with self.assertRaises(ValueError):
+            tok.register_special_tokens({"<|b|>": 300})
+
+        # Duplicate token string
+        with self.assertRaises(ValueError):
+            tok.register_special_tokens(["<|a|>"])
+
+    def test_special_tokens_before_training_skips_reserved_ids(self):
+        corpus = (
+            "the cat sat on the mat. the cat ate the rat. "
+            "the rat sat on the cat. "
+        ) * 3
+
+        tok_inc = BPETokenizer()
+        tok_inc.register_special_tokens({"<|endoftext|>": 256, "<|pad|>": 258})
+        tok_inc.train(corpus, vocab_size=262)
+
+        tok_naive = BPETokenizer()
+        tok_naive.register_special_tokens({"<|endoftext|>": 256, "<|pad|>": 258})
+        tok_naive.train_naive(corpus, vocab_size=262)
+
+        # Neither trainer may allocate 256 or 258 or any ID >= vocab_size (262)
+        for tok in (tok_inc, tok_naive):
+            self.assertNotIn(256, tok.vocab)
+            self.assertNotIn(258, tok.vocab)
+            self.assertEqual(tok.special_tokens["<|endoftext|>"], 256)
+            self.assertEqual(tok.special_tokens["<|pad|>"], 258)
+            self.assertEqual(len(tok.merges), 4)
+            self.assertEqual(list(tok.merges.values()), [257, 259, 260, 261])
+            self.assertTrue(all(tid < 262 for tid in tok.vocab))
+
+        self.assertEqual(tok_inc.merges, tok_naive.merges)
+        self.assertEqual(tok_inc.vocab, tok_naive.vocab)
+        sample = "<|pad|>the cat<|endoftext|>"
+        self.assertEqual(tok_inc.encode(sample), tok_naive.encode(sample))
+        self.assertEqual(tok_inc.decode(tok_inc.encode(sample)), sample)
+
+    def test_training_stops_when_all_ids_below_vocab_size_are_reserved(self):
+        corpus = "the cat sat on the mat. the cat sat on the mat."
+
+        tok_inc = BPETokenizer()
+        tok_inc.register_special_tokens({"<|a|>": 256, "<|b|>": 257})
+        tok_inc.train(corpus, vocab_size=258)
+
+        tok_naive = BPETokenizer()
+        tok_naive.register_special_tokens({"<|a|>": 256, "<|b|>": 257})
+        tok_naive.train_naive(corpus, vocab_size=258)
+
+        for tok in (tok_inc, tok_naive):
+            self.assertEqual(tok.merges, {})
+            self.assertEqual(len(tok.vocab), 256)
+            self.assertNotIn(256, tok.vocab)
+            self.assertNotIn(257, tok.vocab)
+
+        self.assertEqual(tok_inc.encode("<|a|>the<|b|>"), [256, *b"the", 257])
+        self.assertEqual(tok_naive.encode("<|a|>the<|b|>"), [256, *b"the", 257])
+
+    def test_special_tokens_isolated_repeated_and_mixed_round_trip(self):
+        tok = BPETokenizer()
+        tok.train("the cat sat. नमस्ते दुनिया, नमस्ते दोस्त!", vocab_size=270)
+        tok.register_special_tokens(["<|endoftext|>", "<|pad|>", "<|unk|>"])
+
+        eot = tok.special_tokens["<|endoftext|>"]
+        pad = tok.special_tokens["<|pad|>"]
+        unk = tok.special_tokens["<|unk|>"]
+
+        # Adjacent and repeated special tokens emit dedicated IDs only
+        self.assertEqual(tok.encode("<|pad|><|pad|><|unk|>"), [pad, pad, unk])
+
+        # Special tokens attached directly to ordinary text are never split/merged
+        mixed = "<|endoftext|>the cat नमस्ते<|pad|><|pad|>दुनिया<|unk|><|endoftext|>"
+        ids = tok.encode(mixed)
+        self.assertEqual(ids[0], eot)
+        self.assertEqual(ids[-1], eot)
+        self.assertEqual(ids.count(pad), 2)
+        self.assertEqual(ids.count(unk), 1)
+        self.assertEqual(tok.decode(ids), mixed)
+
+        # Longest-match priority prevents prefix shadowing
+        tok_prefix = BPETokenizer()
+        tok_prefix.register_special_tokens(["<|end|>", "<|endoftext|>"])
+        self.assertEqual(
+            tok_prefix.encode("<|endoftext|>"),
+            [tok_prefix.special_tokens["<|endoftext|>"]],
+        )
+        self.assertEqual(
+            tok_prefix.encode("<|end|>"),
+            [tok_prefix.special_tokens["<|end|>"]],
+        )
+
+    def test_unregistered_special_like_string_is_ordinary_text(self):
+        tok = BPETokenizer()
+        tok.train("hello world hello world", vocab_size=260)
+        tok.register_special_tokens(["<|endoftext|>"])
+
+        fake = "<|not_registered|>"
+        ids = tok.encode(fake)
+        self.assertNotIn(tok.special_tokens["<|endoftext|>"], ids)
+        self.assertTrue(len(ids) > 1)
+        self.assertEqual(tok.decode(ids), fake)
+
+    def test_special_tokens_save_load_and_backward_compatibility(self):
+        import json
+        import os
+        import tempfile
+
+        sample = "<|endoftext|>the cat नमस्ते<|pad|>"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            # With special tokens
+            tok = BPETokenizer()
+            tok.train("the cat sat. नमस्ते दुनिया", vocab_size=268)
+            tok.register_special_tokens({"<|endoftext|>": 400, "<|pad|>": 401})
+
+            with_special_path = os.path.join(temp_dir, "with_special.json")
+            tok.save(with_special_path)
+            with open(with_special_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            self.assertIn("merges", data)
+            self.assertIn("special_tokens", data)
+
+            loaded = BPETokenizer.load(with_special_path)
+            self.assertEqual(loaded.special_tokens, tok.special_tokens)
+            self.assertEqual(loaded.encode(sample), tok.encode(sample))
+            self.assertEqual(loaded.decode(loaded.encode(sample)), sample)
+
+            # Without special tokens: legacy JSON shape preserved exactly
+            plain = BPETokenizer()
+            plain.train("the cat sat. the cat slept.", vocab_size=262)
+            plain_path = os.path.join(temp_dir, "plain.json")
+            plain.save(plain_path)
+            with open(plain_path, "r", encoding="utf-8") as f:
+                plain_data = json.load(f)
+            self.assertEqual(list(plain_data.keys()), ["merges"])
+
+            loaded_plain = BPETokenizer.load(plain_path)
+            self.assertEqual(loaded_plain.special_tokens, {})
+            self.assertEqual(loaded_plain.encode("the cat"), plain.encode("the cat"))
+
+        # Existing tracked merges.json loads cleanly with no special tokens
+        if os.path.exists("merges.json"):
+            repo_tok = BPETokenizer.load("merges.json")
+            self.assertEqual(repo_tok.special_tokens, {})
+            self.assertEqual(repo_tok.reserved_special_ids, set())
+            self.assertEqual(repo_tok.decode(repo_tok.encode("नमस्ते दुनिया")), "नमस्ते दुनिया")
+
+    def test_decode_unknown_token_id_raises_key_error(self):
+        tok = BPETokenizer()
+        tok.register_special_tokens(["<|endoftext|>"])
+        with self.assertRaises(KeyError):
+            tok.decode([999999])
+
 
 if __name__ == "__main__":
     unittest.main()

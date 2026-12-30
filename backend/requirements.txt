@@ -1,0 +1,7 @@
+# Minimal runtime dependencies for the FastAPI backend on Render.
+# Core tokenizer (bpe.py) uses only the Python standard library.
+# pydantic is installed transitively by fastapi.
+
+fastapi==0.141.1
+uvicorn==0.46.0
+tiktoken==0.14.0

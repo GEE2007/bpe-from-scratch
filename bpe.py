@@ -49,8 +49,77 @@ class BPETokenizer:
     def __init__(self):
         # merges: (id_a, id_b) -> new_id, in the order they were learned
         self.merges: dict[tuple[int, int], int] = {}
-        # vocab: token id -> the bytes that token stands for
+        # vocab: token id -> the bytes that token stands for (base bytes + merges only)
         self.vocab: dict[int, bytes] = {i: bytes([i]) for i in range(256)}
+        # Special tokens are kept separate from self.vocab so merge/byte mappings stay clean.
+        self.special_tokens: dict[str, int] = {}
+        self.inverse_special_tokens: dict[int, str] = {}
+        self.reserved_special_ids: set[int] = set()
+
+    # ------------------------------------------------------------------
+    # Special tokens
+    # ------------------------------------------------------------------
+    def register_special_tokens(
+        self, special_tokens: list[str] | dict[str, int]
+    ) -> None:
+        """Register special tokens with either auto-assigned or explicit IDs.
+
+        Accepts:
+            - list[str]: automatically assigns unused IDs starting after the
+              highest existing vocab/reserved ID (always >= 256).
+            - dict[str, int]: uses explicitly provided IDs after validating
+              that they do not collide with base bytes (0-255), existing merge
+              IDs, or other special-token IDs.
+        """
+        pending: dict[str, int] = {}
+        used_ids: set[int] = set(self.reserved_special_ids)
+
+        if isinstance(special_tokens, list):
+            next_id = max(
+                max(self.vocab, default=255),
+                max(used_ids, default=255),
+            ) + 1
+            for tok in special_tokens:
+                if not isinstance(tok, str) or not tok:
+                    raise ValueError("Special token strings must be non-empty strings")
+                if tok in pending or tok in self.special_tokens:
+                    raise ValueError(f"Duplicate special token: {tok!r}")
+                while next_id in self.vocab or next_id in used_ids:
+                    next_id += 1
+                pending[tok] = next_id
+                used_ids.add(next_id)
+                next_id += 1
+        elif isinstance(special_tokens, dict):
+            for tok, token_id in special_tokens.items():
+                if not isinstance(tok, str) or not tok:
+                    raise ValueError("Special token strings must be non-empty strings")
+                if not isinstance(token_id, int) or isinstance(token_id, bool):
+                    raise ValueError(
+                        f"Special token ID for {tok!r} must be an int, got {type(token_id).__name__}"
+                    )
+                if token_id < 256:
+                    raise ValueError(
+                        f"Special token ID {token_id} for {tok!r} must be >= 256 (reserved for raw bytes)"
+                    )
+                if token_id in self.vocab:
+                    raise ValueError(
+                        f"Special token ID {token_id} for {tok!r} collides with an existing merge ID"
+                    )
+                if tok in self.special_tokens:
+                    raise ValueError(f"Duplicate special token: {tok!r}")
+                if token_id in used_ids:
+                    raise ValueError(
+                        f"Duplicate special token ID {token_id} for {tok!r}"
+                    )
+                pending[tok] = token_id
+                used_ids.add(token_id)
+        else:
+            raise ValueError("special_tokens must be a list[str] or dict[str, int]")
+
+        for tok, token_id in pending.items():
+            self.special_tokens[tok] = token_id
+            self.inverse_special_tokens[token_id] = tok
+            self.reserved_special_ids.add(token_id)
 
     # ------------------------------------------------------------------
     # Pre-tokenization
@@ -144,7 +213,11 @@ class BPETokenizer:
                 i += 1
             return float("inf")
 
-        for new_id in range(256, vocab_size):
+        available_ids = [
+            i for i in range(256, vocab_size) if i not in self.reserved_special_ids
+        ]
+        num_merges = len(available_ids)
+        for step, new_id in enumerate(available_ids):
             if not pair_counts:
                 break
 
@@ -221,7 +294,7 @@ class BPETokenizer:
             self.merges[best] = new_id
             self.vocab[new_id] = self.vocab[best[0]] + self.vocab[best[1]]
             if verbose:
-                print(f"merge {new_id - 255}/{vocab_size - 256}: {best} -> {new_id} "
+                print(f"merge {step + 1}/{num_merges}: {best} -> {new_id} "
                       f"({self.vocab[new_id]!r}), seen {max_count}x")
 
     def train_naive(self, text: str, vocab_size: int, verbose: bool = False) -> None:
@@ -238,7 +311,11 @@ class BPETokenizer:
         self.merges = {}
         self.vocab = {i: bytes([i]) for i in range(256)}
 
-        for new_id in range(256, vocab_size):
+        available_ids = [
+            i for i in range(256, vocab_size) if i not in self.reserved_special_ids
+        ]
+        num_merges = len(available_ids)
+        for step, new_id in enumerate(available_ids):
             pairs = Counter()
             for c_ids in chunks_ids:
                 pairs.update(self.count_pairs(c_ids))
@@ -251,14 +328,14 @@ class BPETokenizer:
             self.merges[best] = new_id
             self.vocab[new_id] = self.vocab[best[0]] + self.vocab[best[1]]
             if verbose:
-                print(f"merge {new_id - 255}/{vocab_size - 256}: {best} -> {new_id} "
+                print(f"merge {step + 1}/{num_merges}: {best} -> {new_id} "
                       f"({self.vocab[new_id]!r}), seen {pairs[best]}x")
 
     # ------------------------------------------------------------------
     # Encode / decode
     # ------------------------------------------------------------------
-    def encode(self, text: str) -> list[int]:
-        """Text -> token ids."""
+    def _encode_ordinary(self, text: str) -> list[int]:
+        """Encode ordinary text (no special-token splitting) -> token ids."""
         chunks = self.pre_tokenize(text)
         all_ids = []
         for chunk in chunks:
@@ -274,19 +351,59 @@ class BPETokenizer:
             all_ids.extend(ids)
         return all_ids
 
+    def encode(self, text: str) -> list[int]:
+        """Text -> token ids, recognizing registered special tokens verbatim."""
+        if not self.special_tokens:
+            return self._encode_ordinary(text)
+
+        pattern = (
+            "("
+            + "|".join(
+                re.escape(tok)
+                for tok in sorted(self.special_tokens, key=len, reverse=True)
+            )
+            + ")"
+        )
+        all_ids: list[int] = []
+        for part in re.split(pattern, text):
+            if not part:
+                continue
+            if part in self.special_tokens:
+                all_ids.append(self.special_tokens[part])
+            else:
+                all_ids.extend(self._encode_ordinary(part))
+        return all_ids
+
     def decode(self, ids: list[int]) -> str:
-        """Token ids -> text."""
-        data = b"".join(self.vocab[i] for i in ids)
-        # errors="replace": if the ids were cut in the middle of a character,
-        # show a replacement mark instead of crashing.
-        return data.decode("utf-8", errors="replace")
+        """Token ids -> text, restoring registered special tokens directly."""
+        out: list[str] = []
+        byte_buf: list[bytes] = []
+        for i in ids:
+            if i in self.inverse_special_tokens:
+                if byte_buf:
+                    out.append(b"".join(byte_buf).decode("utf-8", errors="replace"))
+                    byte_buf.clear()
+                out.append(self.inverse_special_tokens[i])
+            elif i in self.vocab:
+                byte_buf.append(self.vocab[i])
+            else:
+                raise KeyError(i)
+        if byte_buf:
+            # errors="replace": if the ids were cut in the middle of a character,
+            # show a replacement mark instead of crashing.
+            out.append(b"".join(byte_buf).decode("utf-8", errors="replace"))
+        return "".join(out)
 
     # ------------------------------------------------------------------
     # Save / load
     # ------------------------------------------------------------------
     def save(self, path: str) -> None:
-        """Only the merges are needed: the vocab can be rebuilt from them."""
-        data = {"merges": [[a, b, new] for (a, b), new in self.merges.items()]}
+        """Save merges (and special tokens, if any) to JSON."""
+        data: dict[str, object] = {
+            "merges": [[a, b, new] for (a, b), new in self.merges.items()]
+        }
+        if self.special_tokens:
+            data["special_tokens"] = dict(self.special_tokens)
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f)
 
@@ -298,6 +415,9 @@ class BPETokenizer:
         for a, b, new in data["merges"]:  # saved in learning order
             tok.merges[(a, b)] = new
             tok.vocab[new] = tok.vocab[a] + tok.vocab[b]
+        special_tokens = data.get("special_tokens", {})
+        if special_tokens:
+            tok.register_special_tokens(special_tokens)
         return tok
 
 
