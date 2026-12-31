@@ -27,7 +27,7 @@ export default function TextInput({
   loadingAction,
   disabled,
 }) {
-  const charCount = text.length;
+  const charCount = [...text].length;
   const byteCount = encoder.encode(text).length;
   const isBusy = Boolean(loadingAction);
 
